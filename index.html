@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Wordle Clone</title>
+
+    <style>
+        body {
+            font-family: "SF Pro Rounded", system-ui;
+
+            display: flex;
+            flex-direction: column;
+
+            align-items: center;
+
+            height: 100vh;
+            margin: 0;
+            margin-top: 20vw;
+
+            background: white;
+            color: black;
+
+            overflow: hidden;
+
+            background-image: url("./Background.png");
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 10vw;
+        }
+
+        #board {
+            display: grid;
+            grid-template-rows: repeat(7, 1fr);
+            gap: 12px;
+            margin-top: 5vw;
+
+            width: 85vw;
+            height: 95vw;
+
+            box-sizing: border-box;
+            margin-bottom: 20px;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 15px;
+        }
+
+        .tile {
+
+
+            border: 2px solid #3a3a3c;
+            font-family: "SF Pro Rounded", system-ui;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+
+
+            font-size: 7vw;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        #outerdiv {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+
+            height: 100%;
+            width: 100%;
+        }
+
+        .correct {
+            background: #59CD90;
+            border: none;
+        }
+
+        .present {
+            background: #FAC05E;
+            border: none;
+        }
+
+        .absent {
+            background: #3a3a3c;
+            border: none;
+        }
+
+        #message {
+            margin: 10px;
+            height: 10vw;
+            font-size: 36px;
+            font-family: "SF Pro Rounded", system-ui;
+            font-weight: 500;
+        }
+
+
+        /* Add to your existing <style> section */
+
+        #keyboard {
+
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 90vw;
+
+        }
+
+        .key-row {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .key {
+            font-family: "SF Pro Rounded", system-ui;
+            min-width: 8vw;
+            height: 10vw;
+            padding: 0 10px;
+            background: #818384;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-weight: 500;
+            font-size: 3vw;
+            cursor: pointer;
+            text-transform: uppercase;
+            user-select: none;
+        }
+
+        .key.wide {
+            min-width: 12vw;
+        }
+
+        .key.correct {
+            background: #59CD90;
+        }
+
+        .key.present {
+            background: #FAC05E;
+        }
+
+        .key.absent {
+            background: #3a3a3c;
+        }
+
+        .next-arrow {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+
+            width: 96px;
+            height: 96px;
+
+            display: none;
+            /* hidden until puzzle is solved */
+            align-items: center;
+            justify-content: center;
+
+            background: white;
+            color: #59CD90;
+
+            font-size: 56px;
+            font-weight: 900;
+            text-decoration: none;
+
+            border-radius: 50%;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+            z-index: 1000;
+            transition: transform 0.15s ease;
+        }
+
+        .next-arrow:hover {
+            transform: scale(1.08);
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Wordle</h1>
+
+    <div id="board"></div>
+    <div id="message"></div>
+    <div id="keyboard"></div>
+    <a id="nextPage" class="next-arrow" href="./FindAWord.html" aria-label="Next puzzle">
+        →
+    </a>
+
+
+    <script>
+        const WORD = "BERTHA"; // 6-letter word
+
+        const WORD_LENGTH = 6;
+        const MAX_ROWS = 7;
+
+        let currentRow = 0;
+        let currentTile = 0;
+        let gameOver = false;
+
+        const board = document.getElementById("board");
+        const message = document.getElementById("message");
+
+        // create board
+        for (let i = 0; i < MAX_ROWS; i++) {
+            const row = document.createElement("div");
+            row.className = "row";
+
+            for (let j = 0; j < WORD_LENGTH; j++) {
+                const tile = document.createElement("div");
+                tile.className = "tile";
+                row.appendChild(tile);
+            }
+
+            board.appendChild(row);
+        }
+
+        // Add near your existing DOM references
+        const keyboard = document.getElementById("keyboard");
+
+        // Replace your current keyboard creation code with this:
+        const keyboardRows = [
+            "QWERTYUIOP",
+            "ASDFGHJKL",
+            "ZXCVBNM"
+        ];
+
+        // Add once near the top of your script
+        const nextPage = document.getElementById("nextPage");
+
+        // Call this when the puzzle is solved
+        function showNextArrow() {
+            nextPage.style.display = "flex";
+        }
+
+        keyboardRows.forEach((rowLetters, rowIndex) => {
+            const row = document.createElement("div");
+            row.className = "key-row";
+
+            // Add Enter key to last row
+            if (rowIndex === 2) {
+                const enterKey = document.createElement("button");
+                enterKey.className = "key wide";
+                enterKey.textContent = "Enter";
+                enterKey.onclick = checkRow;
+                row.appendChild(enterKey);
+            }
+
+            rowLetters.split("").forEach(letter => {
+                const key = document.createElement("button");
+                key.className = "key";
+                key.textContent = letter;
+                key.dataset.letter = letter;
+                key.onclick = () => handleInput(letter);
+                row.appendChild(key);
+            });
+
+            // Add Backspace key to last row
+            if (rowIndex === 2) {
+                const backKey = document.createElement("button");
+                backKey.className = "key wide";
+                backKey.textContent = "⌫";
+                backKey.onclick = deleteLetter;
+                row.appendChild(backKey);
+            }
+
+            keyboard.appendChild(row);
+        });
+
+        // Add this helper function anywhere in your script
+        function updateKeyboard(letter, status) {
+            const key = document.querySelector(`.key[data-letter="${letter}"]`);
+            if (!key) return;
+
+            const priority = {
+                correct: 3,
+                present: 2,
+                absent: 1
+            };
+
+            let currentStatus = "";
+            if (key.classList.contains("correct")) currentStatus = "correct";
+            else if (key.classList.contains("present")) currentStatus = "present";
+            else if (key.classList.contains("absent")) currentStatus = "absent";
+
+            if (
+                !currentStatus ||
+                priority[status] > priority[currentStatus]
+            ) {
+                key.classList.remove("correct", "present", "absent");
+                key.classList.add(status);
+            }
+        }
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") checkRow();
+            else if (e.key === "Backspace") deleteLetter();
+            else if (/^[a-zA-Z]$/.test(e.key)) handleInput(e.key.toUpperCase());
+        });
+
+        function handleInput(letter) {
+            if (gameOver) return;
+            if (currentTile < WORD_LENGTH) {
+                const row = board.children[currentRow];
+                row.children[currentTile].textContent = letter;
+                currentTile++;
+            }
+        }
+
+        function deleteLetter() {
+            if (currentTile > 0) {
+                currentTile--;
+                const row = board.children[currentRow];
+                row.children[currentTile].textContent = "";
+            }
+        }
+
+
+
+        function checkRow() {
+            if (currentTile < WORD_LENGTH) {
+                message.textContent = "Not enough letters";
+                return;
+            }
+
+            const row = board.children[currentRow];
+            const guess = [];
+
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                guess.push(row.children[i].textContent);
+            }
+
+            const word = WORD.split("");
+
+            // scoring
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                if (guess[i] === word[i]) {
+                    row.children[i].classList.add("correct");
+                    updateKeyboard(guess[i], "correct");
+                    word[i] = null;
+                }
+            }
+
+            for (let i = 0; i < WORD_LENGTH; i++) {
+                if (row.children[i].classList.contains("correct")) continue;
+
+                const index = word.indexOf(guess[i]);
+
+                if (index !== -1) {
+                    row.children[i].classList.add("present");
+                    updateKeyboard(guess[i], "present");
+                    word[index] = null;
+                } else {
+                    row.children[i].classList.add("absent");
+                    updateKeyboard(guess[i], "absent");
+                }
+            }
+
+            if (guess.join("") === WORD) {
+
+                gameOver = true;
+                showNextArrow();
+                return;
+            }
+
+            currentRow++;
+            currentTile = 0;
+
+            if (currentRow === MAX_ROWS) {
+
+                gameOver = true;
+            }
+        }
+    </script>
+
+</body>
+
+</html>
