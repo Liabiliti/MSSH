@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crossword Puzzle</title>
+    <style>
+        html,
+        body {
+            overflow-x: hidden;
+        }
+
+        body {
+            font-family: "SF Pro Rounded", system-ui;
+            text-align: center;
+            margin: 0;
+            min-height: 100vh;
+
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+
+            padding: 10px 0;
+
+            background-image: url("../Background.png");
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-attachment: fixed;
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 10vw;
+        }
+
+        #crossword {
+            display: grid;
+            grid-template-columns: repeat(13, 1fr);
+            grid-template-rows: repeat(13, 1fr);
+
+            width: 95vw;
+            max-width: 520px;
+            aspect-ratio: 14 / 13;
+
+            margin: 0 auto;
+            gap: 2px;
+
+            box-sizing: border-box;
+        }
+
+        .cell {
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            font-size: clamp(10px, 3.5vw, 18px);
+            text-transform: uppercase;
+            border: 1px solid #333;
+            padding: 0;
+            margin: 0;
+            box-sizing: border-box;
+            font-family: "SF Pro Rounded", system-ui;
+            font-weight: 500;
+        }
+
+        .black {
+            background: #333;
+        }
+
+        #clue {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            background: #d4edda;
+            font-weight: 500;
+            width: 100%;
+        }
+
+        #clues {
+            max-width: 520px;
+            margin: 20px auto;
+            text-align: left;
+            padding: 10px;
+        }
+
+        .clue-columns {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .clue-columns div {
+            flex: 1;
+        }
+
+        #clues h2 {
+            text-align: center;
+        }
+
+        #clues h3 {
+            margin-bottom: 5px;
+        }
+
+        #activeClue.error {
+            background: #ffdddd;
+            color: #EE6352;
+        }
+
+        #activeClue.success {
+            background: #d4edda;
+            color: #2e7d32;
+        }
+
+        #activeClue {
+            width: 100%;
+            margin: 0 0 0 15px;
+            padding: 12px;
+            font-size: 18px;
+            font-weight: 500;
+
+            border-radius: 8px;
+            min-height: 40px;
+            font-family: "SF Pro Rounded", system-ui;
+
+            display: flex;
+            align-items: center;
+            /* vertical centering */
+            justify-content: center;
+        }
+
+        button {
+            margin: 40px 0;
+            padding: 12px 18px;
+            font-size: 14px;
+            font-weight: 500;
+
+            background: #3FA7D6;
+            color: white;
+
+            border: none;
+            border-radius: 10px;
+
+            cursor: pointer;
+
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+            font-family: "SF Pro Rounded", system-ui;
+
+            transition: transform 0.1s ease, background 0.2s ease;
+        }
+
+        .next-arrow {
+            position: fixed;
+            top: 8px;
+            right: 8px;
+
+            width: 38px;
+            height: 38px;
+
+            display: none;
+            /* hidden until puzzle is solved */
+            align-items: center;
+            justify-content: center;
+
+            background: white;
+            color: #59CD90;
+
+            font-size: 24px;
+            font-weight: 900;
+            text-decoration: none;
+
+            border-radius: 50%;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+
+            z-index: 1000;
+            transition: transform 0.15s ease;
+        }
+
+        .next-arrow:hover {
+            transform: scale(1.08);
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Crossword</h1>
+
+    <div id="crossword"></div>
+
+    <button onclick="checkCrossword()">Check Answer</button>
+
+    <div id="activeClue"></div>
+
+    <div id="clue">
+        🎉 Correct! Use these clues to find our next snack.
+    </div>
+
+    <a id="nextPage" class="next-arrow" href="./Connections.html" aria-label="Next puzzle">
+        →
+    </a>
+
+    <script>
+        const layout = [
+            "##########F##",
+            "######D##BRIE",
+            "###C##E###U##",
+            "###R##L#W#I##",
+            "###ANTIPASTO#",
+            "###C##C#L####",
+            "###K##A#K####",
+            "###E##T#ELENA",
+            "SHORT#E#R####",
+            "###S##S######",
+            "######SALAMI#",
+            "##OLIVE######",
+            "######N######"
+        ];
+
+        const words = [
+            { number: 1, answer: "FRUIT", row: 0, col: 10, direction: "down", clue: "Tree-grown snack" },
+            { number: 2, answer: "DELICATESSEN", row: 1, col: 6, direction: "down", clue: "Deli in full" },
+            { number: 3, answer: "BRIE", row: 1, col: 9, direction: "across", clue: "Soft French cheese" },
+            { number: 4, answer: "CRACKERS", row: 2, col: 3, direction: "down", clue: "Crisp baked snacks" },
+            { number: 5, answer: "WALKER", row: 3, col: 8, direction: "down", clue: "Mobility aid" },
+            { number: 6, answer: "ANTIPASTO", row: 4, col: 3, direction: "across", clue: "Appetizer platter (italian)" },
+            { number: 7, answer: "ELENA", row: 7, col: 8, direction: "across", clue: "Character in 'The Vampire Diaries'" },
+            { number: 8, answer: "SHORT", row: 8, col: 0, direction: "across", clue: "Concise" },
+            { number: 9, answer: "SALAMI", row: 10, col: 6, direction: "across", clue: "Cold cut" },
+            { number: 10, answer: "OLIVE", row: 11, col: 2, direction: "across", clue: "Martini garnish" }
+        ];
+
+        const crossword = document.getElementById('crossword');
+        const activeClue = document.getElementById('activeClue');
+        const clueBox = document.getElementById('clue');
+
+        const numberMap = {};
+        words.forEach(w => {
+            numberMap[`${w.row},${w.col}`] = w.number;
+        });
+
+        // Add once near the top of your script
+        const nextPage = document.getElementById("nextPage");
+
+        // Call this when the puzzle is solved
+        function showNextArrow() {
+            nextPage.style.display = "flex";
+        }
+
+        showNextArrow()
+
+        // get word from a cell
+        function getWordFromCell(row, col) {
+            return words.find(w => {
+                for (let i = 0; i < w.answer.length; i++) {
+                    let r = w.row;
+                    let c = w.col;
+
+                    if (w.direction === "across") c += i;
+                    else r += i;
+
+                    if (r === row && c === col) return true;
+                }
+                return false;
+            });
+        }
+
+        document.addEventListener("focusin", (e) => {
+            if (!e.target.classList.contains("cell")) return;
+
+            // clear the box when selected
+            e.target.value = "";
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!e.target.classList.contains("cell")) return;
+
+            const row = parseInt(e.target.dataset.row);
+            const col = parseInt(e.target.dataset.col);
+
+            const word = getWordFromCell(row, col);
+            if (!word) return;
+
+            // Remove success/error styling when the user resumes solving
+            activeClue.classList.remove("error", "success");
+
+            // Restore the clue text
+            activeClue.textContent =
+                word.number +
+                (word.direction === "across" ? " Across: " : " Down: ") +
+                word.clue;
+
+            e.target.focus();
+        });
+
+        // build grid (ONLY ONCE)
+        for (let row = 0; row < layout.length; row++) {
+            for (let col = 0; col < layout[row].length; col++) {
+
+                const wrapper = document.createElement('div');
+                wrapper.style.position = "relative";
+
+                const key = `${row},${col}`;
+
+                // number badge
+                if (numberMap[key]) {
+                    const num = document.createElement('div');
+                    num.textContent = numberMap[key];
+                    num.style.position = "absolute";
+                    num.style.top = "2px";
+                    num.style.left = "3px";
+                    num.style.fontSize = "10px";
+                    num.style.fontWeight = "500";
+                    wrapper.appendChild(num);
+                }
+
+                if (layout[row][col] === "#") {
+                    const black = document.createElement('div');
+                    black.className = "black";
+                    wrapper.appendChild(black);
+                } else {
+                    const input = document.createElement('input');
+                    input.className = "cell";
+                    input.maxLength = 1;
+                    input.dataset.row = row;
+                    input.dataset.col = col;
+
+                    wrapper.appendChild(input);
+                }
+
+                crossword.appendChild(wrapper);
+            }
+        }
+
+        // check answers
+        function checkCrossword() {
+            const inputs = document.querySelectorAll('.cell');
+            let correct = true;
+
+            inputs.forEach(input => {
+                const row = parseInt(input.dataset.row);
+                const col = parseInt(input.dataset.col);
+
+                const letter = layout[row][col];
+
+                if (input.value.toUpperCase() !== letter) {
+                    correct = false;
+                }
+            });
+
+            // Show result in #activeClue instead of #clue
+            if (correct) {
+                activeClue.classList.remove('error');
+                activeClue.classList.add('success');
+                activeClue.textContent = "🎉 Correct!!!";
+                showNextArrow()
+            } else {
+                activeClue.classList.remove('success');
+                activeClue.classList.add('error');
+                activeClue.textContent = "Not quite yet. Try again!";
+            }
+        }
+
+
+    </script>
+
+</body>
+
+</html>

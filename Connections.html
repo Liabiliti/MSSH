@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connections Puzzle</title>
+
+    <style>
+        body {
+            font-family: "SF Pro Rounded", system-ui;
+            font-weight: 600;
+            margin: 0;
+            padding: 20px;
+            background: #f5f5f5;
+
+            height: 100vh;
+            box-sizing: border-box;
+
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            /* vertical centering */
+            align-items: center;
+            /* horizontal centering */
+
+            overflow: hidden;
+            touch-action: none;
+
+            background-image: url("../Background.png");
+            background-size: cover;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-attachment: fixed;
+
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 10vw;
+        }
+
+        #grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+
+            width: 100%;
+            margin: 10px 0;
+
+            max-height: 90vh;
+            /* keeps everything inside screen */
+        }
+
+        .tile {
+            background: white;
+            border: 1px solid lightgray;
+            font-weight: 500;
+            cursor: pointer;
+            user-select: none;
+            border-radius: 10px;
+            transition: 0.2s;
+            font-family: "SF Pro Rounded", system-ui;
+
+            font-size: 12px;
+
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            aspect-ratio: 1 / 1;
+            /* 🔥 KEY FIX */
+        }
+
+        .tile.selected {
+            background: #cce5ff;
+            border-color: #3FA7D6;
+        }
+
+        .tile.locked {
+            border: none;
+            background-color: rgba(255, 255, 255, 0.6);
+            pointer-events: none;
+
+            padding: 10px 14px;
+            border-radius: 10px;
+
+            width: 100%;
+            max-width: 420px;
+            height: auto;
+        }
+
+        button {
+            padding: 12px 18px;
+            font-size: 14px;
+            font-weight: 500;
+            background: #3FA7D6;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: "SF Pro Rounded", system-ui;
+            margin: 10px 0;
+        }
+
+        #message {
+            font-weight: 500;
+            min-height: 20px;
+            margin: 5px 0;
+            font-size: 14px;
+        }
+
+        #solved {
+            width: 100%;
+            margin: 10px auto 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+
+
+            max-height: 80vh;
+            overflow-y: auto;
+            /* allow scrolling */
+            overflow-x: hidden;
+        }
+
+
+        .group {
+            background: #e9ecef;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+        }
+
+        .group-title {
+            font-weight: bold;
+            margin-bottom: 6px;
+            font-size: 18px;
+            color: #333;
+        }
+
+        .group-tiles {
+            display: flex;
+            justify-content: center;
+            height: 30px;
+        }
+
+        #counter {
+            margin: 5px 0;
+            font-weight: 500;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Connections</h1>
+
+    <div id="solved"></div>
+    <div id="grid"></div>
+
+    <div id="counter"></div>
+
+    <div id="controls">
+        <button onclick="submitGroup()">Submit</button>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+        let attempts = 0;
+        const maxAttempts = 4;
+        const groups = {
+            "FOUND AT THE BEACH": {
+                words: ["SAND", "WAVES", "SHELLS", "SUN"],
+                color: "#59CD90" // easy (green)
+            },
+            "WORDS WITH 'GAR' IN THEM": {
+                words: ["GARDEN", "GARLIC", "SUGAR", "GARBAGE"],
+                color: "#3FA7D6" // medium (blue)
+            },
+            "NEEDED FOR A PICNIC": {
+                words: ["BLANKET", "PLATES", "CUPS", "COOLER"],
+                color: "#FAC05E" // hard (orange)
+            },
+            "PHONETIC 'EE' WORDS": {
+                words: ["HONEY", "BREEZE", "CHIEF", "MEAT"],
+                color: "#EE6352" // very hard (red)
+            }
+        };
+
+        // flatten + shuffle
+        let tiles = Object.values(groups).flatMap(g => g.words);
+        tiles.sort(() => Math.random() - 0.5);
+
+        const grid = document.getElementById("grid");
+        const message = document.getElementById("message");
+
+        let selected = [];
+        let solvedGroups = 0;
+
+        // build grid
+        tiles.forEach(word => {
+            const div = document.createElement("div");
+            div.className = "tile";
+            div.textContent = word;
+
+            div.onclick = () => {
+                if (div.classList.contains("locked")) return;
+
+                if (div.classList.contains("selected")) {
+                    div.classList.remove("selected");
+                    selected = selected.filter(t => t !== div);
+                } else {
+                    if (selected.length < 4) {
+                        div.classList.add("selected");
+                        selected.push(div);
+                    }
+                }
+            };
+
+            grid.appendChild(div);
+        });
+
+        function updateCounter() {
+            const wrongGuesses = attempts;
+            document.getElementById("counter").textContent =
+                `Wrong guesses: ${wrongGuesses} / ${maxAttempts}`;
+        }
+
+        function submitGroup() {
+            if (selected.length !== 4) {
+                message.textContent = "Select 4 items first.";
+                return;
+            }
+
+            if (attempts >= maxAttempts) {
+                message.textContent = "No more guesses left!";
+                return;
+            }
+
+
+
+            const words = selected.map(t => t.textContent);
+
+            let bestMatchGroup = null;
+            let bestMatchCount = 0;
+
+            // check all groups
+            for (let group in groups) {
+                const correct = groups[group].words;
+
+                let matchCount = words.filter(w => correct.includes(w)).length;
+
+                if (matchCount > bestMatchCount) {
+                    bestMatchCount = matchCount;
+                    bestMatchGroup = group;
+                }
+
+                // FULL MATCH (correct group)
+                if (matchCount === 4) {
+
+                    const groupBox = document.createElement("div");
+                    groupBox.className = "group";
+                    groupBox.style.background = groups[group].color;
+
+                    const title = document.createElement("div");
+                    title.className = "group-title";
+                    title.textContent = group;
+
+                    const tileRow = document.createElement("div");
+                    tileRow.className = "group-tiles";
+
+                    const combinedTile = document.createElement("div");
+                    combinedTile.className = "tile locked";
+
+                    combinedTile.textContent = words.join(", ");
+
+                    tileRow.appendChild(combinedTile);
+                    groupBox.appendChild(title);
+                    groupBox.appendChild(tileRow);
+
+                    document.getElementById("solved").appendChild(groupBox);
+
+                    selected.forEach(t => t.remove());
+                    selected = [];
+
+                    solvedGroups++;
+
+                    if (solvedGroups === 4) {
+                        message.textContent = "🎉 You completed all groups!";
+                    }
+
+                    return;
+                }
+            }
+
+            // NOT correct
+            selected.forEach(t => t.classList.remove("selected"));
+            selected = [];
+
+            // feedback logic
+            if (bestMatchCount === 3) {
+                message.textContent = "So close!";
+                attempts++;
+                updateCounter();
+            } else if (bestMatchCount < 3) {
+                message.textContent = "Not correct..."
+                attempts++;
+                updateCounter();
+            }
+
+            if (attempts === maxAttempts) {
+                message.textContent += " (No guesses left)";
+            }
+        }
+    </script>
+
+</body>
+
+</html>
